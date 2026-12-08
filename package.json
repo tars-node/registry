@@ -1,6 +1,6 @@
 {
   "name": "@tars/registry",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "TARS 框架中用于查询主控",
   "author": {
     "name": "Superzheng",
@@ -20,8 +20,8 @@
     "server"
   ],
   "dependencies" : {
-    "@tars/rpc": "latest",
-    "@tars/stream" : "latest"
+    "@tars/rpc": "^2.0.17",
+    "@tars/stream" : "^2.1.2"
   },
   "license" : "BSD-3-Clause"
 }
