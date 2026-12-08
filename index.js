@@ -15,31 +15,38 @@
  */
 
 'use strict';
-
+var os = require("os");
 var registryTars, EndpointTars, tarsRpc;
-var TarsClient = undefined;
+var tarsInstance = undefined;
 
 var client = function() {};
 
-client._locator = "";
-client._proxy = undefined;
+client.prototype._locator   = "";
+client.prototype._proxy     = undefined;
+client.prototype._node_name   = "";
+client.prototype.New=function(){
+    var instance=new client();
+    // 对外暴露Endpoint对象， 便于使用Endpoint对象（EndpointTars.Endpoint）
+    instance.__defineGetter__("EndpointTars", function () {
+        if(EndpointTars)
+        {
+            return EndpointTars;
+        }
+        else
+        {
+            return require('./EndpointFTars.js').tars;
+        }
+    });
+    return instance;
+}
 
-// 对外暴露Endpoint对象， 便于使用Endpoint对象（EndpointTars.Endpoint）
-client.__defineGetter__("EndpointTars", function() {
-    if (EndpointTars) {
-        return EndpointTars;
-    } else {
-        return require('./EndpointFTars.js').tars;
-    }
-});
-
-client.setLocator = function(sLocator) {
-    client._locator = sLocator;
+client.prototype.setLocator = function (sLocator) {
+    this._locator = sLocator;
 };
 
 // 重新设置locator，需要重新初始化
-client.resetLocator = function(sLocator) {
-    client._locator = sLocator;
+client.prototype.resetLocator = function(sLocator) {
+    this._locator = sLocator;
 
     if (!tarsRpc) {
         tarsRpc = require("@tars/rpc");
@@ -47,19 +54,47 @@ client.resetLocator = function(sLocator) {
         EndpointTars = require('./EndpointFTars.js').tars;
     }
 
-    TarsClient = tarsRpc.Communicator.New();
-    client._proxy = undefined;
+    tarsInstance = tarsRpc.Communicator.New();
+    this._proxy = undefined;
 };
 
-client.initialize = function() {
+client.prototype.initialize = function() {
     if (!tarsRpc) {
         tarsRpc = require("@tars/rpc");
         registryTars = require("./QueryFProxy.js").tars;
         EndpointTars = require('./EndpointFTars.js').tars;
     }
 
-    TarsClient = tarsRpc.Communicator.New();
-    client._proxy = TarsClient.stringToProxy(registryTars.QueryFProxy, client._locator);
+    tarsInstance = tarsRpc.Communicator.New();
+    this._proxy = tarsInstance.stringToProxy(registryTars.QueryFProxy, this._locator);
+    // 获取当前节点的 nodename
+    var nodename = "";
+    // node-agent < 2.1.2 版本中初始化时未读取框架配置，这里做一下兼容
+    if (tarsInstance.configure) {
+        // 第一优先级：获取框架配置中的 nodename
+        nodename = tarsInstance.configure.get("tars.application.server.nodename", "");
+        // 第二优先级：获取框架配置中的 localip
+        if (!nodename) nodename = tarsInstance.configure.get("tars.application.server.localip", "");
+    }
+    // 第三优先级：获取本地 IP，优先获取 IPv4，没有则获取 IPv6
+    if (!nodename) {
+        var networkInterfaces = os.networkInterfaces(), ipv4 = '', ipv6 = '';
+        for (var key in networkInterfaces) {
+            var iface = networkInterfaces[key];
+            for (var i = 0; i < iface.length; i++) {
+                var address = iface[i];
+                if (address.family === 'IPv4' && !address.internal && !ipv4) {
+                    ipv4 = address.address;
+                } else if (address.family === 'IPv6' && !address.internal && !ipv6) {
+                    ipv6 = address.address;
+                }
+            }
+        }
+        nodename = ipv4 || ipv6;
+    }
+    // 第四优先级：设置为 127.0.0.1
+    if (!nodename) nodename = "127.0.0.1";
+    this._node_name = nodename;
 };
 
 /**
@@ -67,12 +102,12 @@ client.initialize = function() {
  * @param id 对象名称
  * @returns {*}
  */
-client.findObjectById = function(id) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectById = function (id) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectById(id);
+    return this._proxy.findObjectById(id, {context: {node_name: this._node_name}});
 };
 
 /**
@@ -80,12 +115,12 @@ client.findObjectById = function(id) {
  * @param id 对象名称
  * @returns {*}
  */
-client.findObjectById4Any = function(id) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectById4Any = function (id) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectById4Any(id);
+    return this._proxy.findObjectById4Any(id, {context: {node_name: this._node_name}});
 };
 
 /**
@@ -93,12 +128,12 @@ client.findObjectById4Any = function(id) {
  * @param id 对象名称
  * @returns {*}
  */
-client.findObjectById4All = function(id) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectById4All = function (id) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectById4All(id);
+    return this._proxy.findObjectById4All(id, {context: {node_name: this._node_name}});
 };
 
 /**
@@ -106,12 +141,12 @@ client.findObjectById4All = function(id) {
  * @param id 对象名称
  * @returns {*}
  */
-client.findObjectByIdInSameGroup = function(id) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectByIdInSameGroup = function (id) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectByIdInSameGroup(id);
+    return this._proxy.findObjectByIdInSameGroup(id, {context: {node_name: this._node_name}});
 };
 
 /**
@@ -120,12 +155,12 @@ client.findObjectByIdInSameGroup = function(id) {
  * @param sStation 归属地
  * @returns {*}
  */
-client.findObjectByIdInSameStation = function(id, sStation) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectByIdInSameStation = function (id, sStation) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectByIdInSameStation(id, sStation);
+    return this._proxy.findObjectByIdInSameStation(id, sStation, {context: {node_name: this._node_name}});
 };
 
 /**
@@ -134,12 +169,14 @@ client.findObjectByIdInSameStation = function(id, sStation) {
  * @param setId set全称,格式为name.area.group
  * @returns {*}
  */
-client.findObjectByIdInSameSet = function(id, setId) {
-    if (!client._proxy) {
-        client.initialize();
+client.prototype.findObjectByIdInSameSet = function (id, setId) {
+    if (!this._proxy) {
+        this.initialize();
     }
 
-    return client._proxy.findObjectByIdInSameSet(id, setId);
+    return this._proxy.findObjectByIdInSameSet(id, setId, {context: {node_name: this._node_name}});
 };
 
-module.exports = client;
+var instance=client.prototype.New();
+
+module.exports = instance;
