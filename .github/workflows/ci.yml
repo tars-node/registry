@@ -1,0 +1,33 @@
+name: Node.js build and tests
+
+on:
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: git ls-files -z -- '*.js' | xargs -0 -n1 node --check
+      - name: Test package
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const registry = require('.');
+          const client = registry.New();
+          assert.notEqual(client, registry);
+          const endpoint = new client.EndpointTars.EndpointF();
+          assert.equal(endpoint.port, 0);
+          JS
