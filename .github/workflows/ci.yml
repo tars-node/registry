@@ -21,13 +21,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
         run: git ls-files -z -- '*.js' | xargs -0 -n1 node --check
-      - name: Test package
-        run: |
-          node <<'JS'
-          const assert = require('node:assert/strict');
-          const registry = require('.');
-          const client = registry.New();
-          assert.notEqual(client, registry);
-          const endpoint = new client.EndpointTars.EndpointF();
-          assert.equal(endpoint.port, 0);
-          JS
+      - run: node --test test/regression.js
